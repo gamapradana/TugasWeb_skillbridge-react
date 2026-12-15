@@ -3,6 +3,7 @@ import {
   Injectable,
   NotFoundException,
   ConflictException,
+  ForbiddenException,
 } from '@nestjs/common';
 
 import { CreateJobDto } from './dto/create-job.dto.js';
@@ -13,7 +14,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 export class JobsService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async create(createJobDto: CreateJobDto) {
+  async create(createJobDto: CreateJobDto, userId: number) {
     const isDuplicate = await this.prisma.job.findFirst({
       where: {
         posisi: {
@@ -34,7 +35,10 @@ export class JobsService {
     }
 
     return this.prisma.job.create({
-      data: createJobDto,
+      data: {
+        ...createJobDto,
+        userId,
+      },
     });
   }
 
@@ -56,8 +60,18 @@ export class JobsService {
     return job;
   }
 
-  async update(id: number, updateJobDto: UpdateJobDto) {
-    await this.findOne(id);
+  async update(
+    id: number,
+    updateJobDto: UpdateJobDto,
+    userId: number,
+  ) {
+    const job = await this.findOne(id);
+
+    if (job.userId !== userId) {
+      throw new ForbiddenException(
+        'Anda tidak memiliki akses untuk mengubah lowongan ini.',
+      );
+    }
 
     return this.prisma.job.update({
       where: { id },
@@ -65,8 +79,14 @@ export class JobsService {
     });
   }
 
-  async remove(id: number) {
-    await this.findOne(id);
+  async remove(id: number, userId: number) {
+    const job = await this.findOne(id);
+
+    if (job.userId !== userId) {
+      throw new ForbiddenException(
+        'Anda tidak memiliki akses untuk menghapus lowongan ini.',
+      );
+    }
 
     await this.prisma.job.delete({
       where: { id },

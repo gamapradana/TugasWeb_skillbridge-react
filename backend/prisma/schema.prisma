@@ -7,6 +7,16 @@ datasource db {
   provider = "postgresql"
 }
 
+model User {
+  id        Int      @id @default(autoincrement())
+  name      String
+  email     String   @unique
+  password  String
+  createdAt DateTime @default(now())
+
+  jobs Job[]
+}
+
 model Job {
   id         Int    @id @default(autoincrement())
   posisi     String
@@ -15,4 +25,8 @@ model Job {
   tipe       String
   gaji       Int
   deskripsi  String
+
+  
+  userId Int?
+  user   User? @relation(fields: [userId], references: [id], onDelete: Cascade)
 }

@@ -1,12 +1,14 @@
-import CareerTips from "./components/CareerTips";
 import { useEffect, useState } from "react";
+import CareerTips from "./components/CareerTips";
 import Header from "./components/Header";
+import AuthForm from "./components/AuthForm";
 import JobForm from "./components/JobForm";
 import JobList from "./components/JobList";
 import Footer from "./components/Footer";
 import "./App.css";
 
-const API_URL = "http://localhost:3000/jobs";
+const API_URL = "http://localhost:3000";
+const TOKEN_KEY = "access_token";
 
 function App() {
   const [jobs, setJobs] = useState([]);
@@ -14,10 +16,47 @@ function App() {
   const [error, setError] = useState("");
   const [editingJob, setEditingJob] = useState(null);
 
+  const [user, setUser] = useState(null);
+  const [token, setToken] = useState(() => localStorage.getItem(TOKEN_KEY));
+  const [authLoading, setAuthLoading] = useState(true);
+
+  useEffect(() => {
+    async function verifyToken() {
+      if (!token) {
+        setUser(null);
+        setAuthLoading(false);
+        return;
+      }
+
+      try {
+        const response = await fetch(`${API_URL}/auth/profile`, {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        });
+
+        if (!response.ok) {
+          throw new Error("Sesi login sudah berakhir.");
+        }
+
+        const data = await response.json();
+        setUser(data.user);
+      } catch {
+        localStorage.removeItem(TOKEN_KEY);
+        setToken(null);
+        setUser(null);
+      } finally {
+        setAuthLoading(false);
+      }
+    }
+
+    verifyToken();
+  }, [token]);
+
   useEffect(() => {
     async function fetchJobs() {
       try {
-        const response = await fetch(API_URL);
+        const response = await fetch(`${API_URL}/jobs`);
 
         if (!response.ok) {
           throw new Error("Gagal mengambil data lowongan.");
@@ -35,12 +74,32 @@ function App() {
     fetchJobs();
   }, []);
 
+  function handleLoginSuccess(data) {
+    localStorage.setItem(TOKEN_KEY, data.access_token);
+    setToken(data.access_token);
+    setUser(data.user);
+    setError("");
+  }
+
+  function handleLogout() {
+    localStorage.removeItem(TOKEN_KEY);
+    setToken(null);
+    setUser(null);
+    setEditingJob(null);
+    setError("");
+  }
+
+  function getAuthHeaders() {
+    return {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    };
+  }
+
   async function handleAddJob(newJob) {
-    const response = await fetch(API_URL, {
+    const response = await fetch(`${API_URL}/jobs`, {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
+      headers: getAuthHeaders(),
       body: JSON.stringify(newJob),
     });
 
@@ -58,11 +117,9 @@ function App() {
   }
 
   async function handleUpdateJob(id, updatedJob) {
-    const response = await fetch(`${API_URL}/${id}`, {
+    const response = await fetch(`${API_URL}/jobs/${id}`, {
       method: "PATCH",
-      headers: {
-        "Content-Type": "application/json",
-      },
+      headers: getAuthHeaders(),
       body: JSON.stringify(updatedJob),
     });
 
@@ -82,10 +139,10 @@ function App() {
 
     setEditingJob(null);
   }
+
   function handleEditJob(job) {
-  console.log("Tombol Edit diklik:", job);
-  setEditingJob(job);
-}
+    setEditingJob(job);
+  }
 
   async function handleDeleteJob(id) {
     const confirmed = window.confirm(
@@ -94,17 +151,28 @@ function App() {
 
     if (!confirmed) return;
 
-    const response = await fetch(`${API_URL}/${id}`, {
-      method: "DELETE",
-    });
+    try {
+      const response = await fetch(`${API_URL}/jobs/${id}`, {
+        method: "DELETE",
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
 
-    const data = await response.json();
+      const data = await response.json();
 
-    if (!response.ok) {
-      throw new Error(data.message || "Gagal menghapus lowongan.");
+      if (!response.ok) {
+        throw new Error(data.message || "Gagal menghapus lowongan.");
+      }
+
+      setJobs((currentJobs) => currentJobs.filter((job) => job.id !== id));
+
+      if (editingJob?.id === id) {
+        setEditingJob(null);
+      }
+    } catch (err) {
+      setError(err.message);
     }
-
-    setJobs((currentJobs) => currentJobs.filter((job) => job.id !== id));
   }
 
   return (
@@ -121,12 +189,35 @@ function App() {
           </p>
         </section>
 
-        <JobForm
-          onAddJob={handleAddJob}
-          editingJob={editingJob}
-          onUpdateJob={handleUpdateJob}
-          onCancelEdit={() => setEditingJob(null)}
-        />
+        {authLoading ? (
+          <p>Memeriksa sesi login...</p>
+        ) : user ? (
+          <>
+            <section className="job-form-section">
+              <p>
+                Login sebagai: <strong>{user.email}</strong>
+              </p>
+
+              <button
+                type="button"
+                className="cancel-button"
+                onClick={handleLogout}
+              >
+                Logout
+              </button>
+            </section>
+
+            <JobForm
+              token={token}
+              onAddJob={handleAddJob}
+              editingJob={editingJob}
+              onUpdateJob={handleUpdateJob}
+              onCancelEdit={() => setEditingJob(null)}
+            />
+          </>
+        ) : (
+          <AuthForm onLoginSuccess={handleLoginSuccess} />
+        )}
 
         {loading && <p>Memuat data lowongan...</p>}
 

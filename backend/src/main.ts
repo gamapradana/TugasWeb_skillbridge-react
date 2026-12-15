@@ -1,13 +1,18 @@
+
 import { NestFactory } from '@nestjs/core';
 import { ValidationPipe } from '@nestjs/common';
+import helmet from 'helmet';
+
 import { AppModule, ObserveInstrument } from './app.module.js';
 
 async function bootstrap() {
-const app = await NestFactory.create(AppModule, {
-  instrument: ObserveInstrument,
-});
+  const app = await NestFactory.create(AppModule, {
+    instrument: ObserveInstrument,
+  });
 
-app.enableCors();
+  app.use(helmet());
+
+  app.enableCors();
 
   app.useGlobalPipes(
     new ValidationPipe({
