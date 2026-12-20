@@ -12,7 +12,9 @@ async function bootstrap() {
 
   app.use(helmet());
 
-  app.enableCors();
+  app.enableCors({
+  origin: process.env.FRONTEND_URL ?? 'http://localhost:5173',
+});
 
   app.useGlobalPipes(
     new ValidationPipe({

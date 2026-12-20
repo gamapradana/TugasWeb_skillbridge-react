@@ -1,6 +1,7 @@
 import { useState } from "react";
+import API_URL from "../config.js";
 
-const API_URL = "http://localhost:3000";
+
 
 function JobForm({ token, onAddJob, editingJob, onUpdateJob, onCancelEdit }) {
   return (

@@ -1,6 +1,7 @@
 import { useState } from "react";
+import API_URL from "../config.js";
 
-const API_URL = "http://localhost:3000/auth";
+
 
 function AuthForm({ onLoginSuccess }) {
   const [isRegister, setIsRegister] = useState(false);
@@ -22,7 +23,7 @@ function AuthForm({ onLoginSuccess }) {
       : { email: email.trim(), password };
 
     try {
-      const response = await fetch(`${API_URL}/${endpoint}`, {
+      const response = await fetch(`${API_URL}/auth/${endpoint}`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",

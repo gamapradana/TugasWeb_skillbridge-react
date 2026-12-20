@@ -6,8 +6,9 @@ import JobForm from "./components/JobForm";
 import JobList from "./components/JobList";
 import Footer from "./components/Footer";
 import "./App.css";
+import API_URL from "./config.js";
 
-const API_URL = "http://localhost:3000";
+
 const TOKEN_KEY = "access_token";
 
 function App() {
